@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hourly Engine</title>
+  <meta name="description" content="Hourly Engine Scanner - time-based reversal and continuation scanner with RR and time performance advisor." />
+  <style>
+    :root {
+      --bg: #050812;
+      --panel: rgba(14, 22, 36, 0.82);
+      --panel-2: rgba(17, 28, 46, 0.9);
+      --panel-3: rgba(255,255,255,.055);
+      --line: rgba(255, 255, 255, 0.105);
+      --text: #eef4ff;
+      --muted: #91a6c3;
+      --soft: #cad8ec;
+      --good: #28e6a1;
+      --warn: #ffd166;
+      --bad: #ff6476;
+      --blue: #5ca7ff;
+      --cyan: #35d6ff;
+      --purple: #a98cff;
+      --shadow: 0 24px 80px rgba(0,0,0,.42);
+      --radius: 24px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% -10%, rgba(92,167,255,.27), transparent 35%),
+        radial-gradient(circle at 88% 0%, rgba(169,140,255,.22), transparent 32%),
+        radial-gradient(circle at 50% 120%, rgba(40,230,161,.08), transparent 35%),
+        var(--bg);
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image: linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px);
+      background-size: 54px 54px;
+      mask-image: radial-gradient(circle at top, black, transparent 72%);
+    }
+    .wrap { width: min(1240px, calc(100% - 28px)); margin: 0 auto; padding: 24px 0 54px; position: relative; z-index: 1; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .logo { width: 52px; height: 52px; border-radius: 18px; display: grid; place-items: center; background: linear-gradient(135deg, var(--blue), var(--purple)); box-shadow: 0 16px 46px rgba(92,167,255,.32); font-weight: 950; letter-spacing: -1px; }
+    h1 { margin: 0; font-size: clamp(31px, 5vw, 54px); letter-spacing: -2px; line-height: 1; }
+    .subtitle { margin: 7px 0 0; color: var(--muted); font-size: 14px; }
+    .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .between { justify-content: space-between; }
+    .pill { border: 1px solid var(--line); background: rgba(255,255,255,.052); color: var(--soft); padding: 9px 13px; border-radius: 999px; font-size: 13px; white-space: nowrap; backdrop-filter: blur(10px); }
+    .grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(340px, .85fr); gap: 16px; }
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.035));
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+    }
+    .hero { min-height: 420px; display: flex; flex-direction: column; justify-content: space-between; gap: 22px; }
+    .kicker { color: #a8c9f7; text-transform: uppercase; letter-spacing: 2px; font-size: 12px; font-weight: 900; }
+    .phase { font-size: clamp(38px, 7vw, 72px); line-height: .94; letter-spacing: -2.6px; margin: 12px 0 8px; font-weight: 950; }
+    .muted { color: var(--muted); }
+    .soft { color: var(--soft); }
+    .small { font-size: 13px; }
+    .state { display: inline-flex; align-items: center; gap: 8px; border: 1px solid rgba(92,167,255,.38); background: rgba(92,167,255,.09); padding: 8px 11px; border-radius: 999px; color: #d8eaff; font-size: 13px; font-weight: 900; }
+    .dot { width: 10px; height: 10px; border-radius: 999px; background: var(--blue); box-shadow: 0 0 18px var(--blue); }
+    .scores { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .score-card { border: 1px solid var(--line); border-radius: 20px; padding: 14px; background: rgba(0,0,0,.18); }
+    .score-head { display: flex; justify-content: space-between; gap: 10px; font-weight: 950; margin-bottom: 12px; }
+    .bar { height: 11px; border-radius: 999px; overflow: hidden; background: rgba(255,255,255,.08); }
+    .bar > div { height: 100%; width: 0%; border-radius: inherit; background: linear-gradient(90deg, var(--blue), var(--purple)); transition: width .4s ease; }
+    .big-number { font-size: clamp(32px, 5vw, 58px); font-weight: 950; letter-spacing: -1.8px; margin-top: 4px; }
+    .mini-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .metric { border: 1px solid var(--line); background: rgba(0,0,0,.18); border-radius: 18px; padding: 13px; min-height: 94px; }
+    .metric .value { font-size: 26px; font-weight: 950; margin-top: 8px; letter-spacing: -1px; }
+    .metric .label { color: var(--muted); font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.4px; }
+    .settings-grid { display: grid; gap: 12px; margin-top: 14px; }
+    label { display: grid; gap: 7px; color: var(--muted); font-size: 13px; }
+    input, select { width: 100%; border: 1px solid var(--line); background: rgba(0,0,0,.24); color: var(--text); border-radius: 15px; padding: 12px 13px; font-size: 15px; outline: none; }
+    select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 18px) calc(50% - 3px), calc(100% - 12px) calc(50% - 3px); background-size: 6px 6px; background-repeat: no-repeat; }
+    input:focus, select:focus { border-color: rgba(92,167,255,.55); box-shadow: 0 0 0 4px rgba(92,167,255,.13); }
+    input[type="range"] { padding: 0; accent-color: var(--cyan); }
+    button { border: 0; background: linear-gradient(135deg, var(--blue), var(--purple)); color: white; padding: 12px 15px; border-radius: 16px; font-weight: 950; cursor: pointer; box-shadow: 0 16px 34px rgba(92,167,255,.25); }
+    button.secondary { background: rgba(255,255,255,.07); border: 1px solid var(--line); box-shadow: none; color: var(--text); }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .section { margin-top: 16px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 940px; }
+    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--line); font-size: 13px; vertical-align: top; }
+    th { color: var(--muted); font-weight: 900; text-transform: uppercase; letter-spacing: .7px; font-size: 11px; }
+    td { color: #e9f2ff; }
+    .tag { display: inline-flex; align-items: center; border-radius: 999px; padding: 5px 8px; border: 1px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 950; white-space: nowrap; }
+    .tag.buy, .tag.win { color: var(--good); border-color: rgba(40,230,161,.36); background: rgba(40,230,161,.08); }
+    .tag.sell, .tag.loss { color: var(--bad); border-color: rgba(255,100,118,.36); background: rgba(255,100,118,.08); }
+    .tag.pending, .tag.active, .tag.review { color: var(--warn); border-color: rgba(255,209,102,.36); background: rgba(255,209,102,.08); }
+    .tag.no_trade { color: var(--muted); }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .advisor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
+    .advice-card { border: 1px solid var(--line); background: rgba(0,0,0,.18); border-radius: 22px; padding: 16px; }
+    .advice-title { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 1.4px; font-weight: 950; }
+    .advice-value { font-size: clamp(28px, 5vw, 44px); font-weight: 950; margin: 8px 0 4px; letter-spacing: -1.4px; }
+    .reason { line-height: 1.5; color: #c7d6eb; }
+    .footer { margin-top: 18px; color: var(--muted); font-size: 12px; text-align: center; }
+    .toast { position: fixed; right: 16px; bottom: 16px; background: #111c2e; border: 1px solid var(--line); color: var(--text); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow); display: none; max-width: 390px; z-index: 50; }
+    .subtle-line { height: 1px; background: var(--line); margin: 14px 0; }
+    @media (max-width: 980px) {
+      .grid, .split, .advisor-grid { grid-template-columns: 1fr; }
+      .mini-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .brand { align-items: flex-start; }
+      .scores, .mini-grid { grid-template-columns: 1fr; }
+      .card { padding: 15px; }
+      .phase { font-size: 42px; }
+      .big-number { font-size: 38px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">HE</div>
+        <div>
+          <h1>Hourly Engine</h1>
+          <p class="subtitle">Bias-free XX:00 → XX:30 reversal / continuation scanner with RR and time intelligence</p>
+        </div>
+      </div>
+      <div class="row">
+        <span class="pill" id="tzPill">Europe/London</span>
+        <span class="pill" id="clockPill">--:--:--</span>
+        <span class="pill" id="confidencePill">Collecting data</span>
+      </div>
+    </header>
+
+    <section class="grid">
+      <div class="card hero">
+        <div class="row between">
+          <div class="kicker">Current Phase</div>
+          <div class="state"><span class="dot"></span><span id="stateText">Loading</span></div>
+        </div>
+        <div>
+          <p class="phase" id="phaseText">Hourly Engine</p>
+          <p class="muted" id="phaseDesc">Checking scanner status...</p>
+        </div>
+        <div class="scores">
+          <div class="score-card">
+            <div class="score-head"><span>Reversal</span><span id="revScore">0%</span></div>
+            <div class="bar"><div id="revBar"></div></div>
+          </div>
+          <div class="score-card">
+            <div class="score-head"><span>Continuation</span><span id="contScore">0%</span></div>
+            <div class="bar"><div id="contBar"></div></div>
+          </div>
+        </div>
+        <div class="mini-grid">
+          <div class="metric"><div class="label">Next phase</div><div class="value" id="nextPhase">--:--</div></div>
+          <div class="metric"><div class="label">Symbol</div><div class="value" id="symbolText">--</div></div>
+          <div class="metric"><div class="label">TP1 selected</div><div class="value" id="tp1Selected">1.3R</div></div>
+          <div class="metric"><div class="label">TP2 selected</div><div class="value" id="tp2Selected">2.0R</div></div>
+        </div>
+        <p class="reason" id="reasonText">No scan loaded yet.</p>
+        <div class="row">
+          <button id="runBtn">Run Scan Now</button>
+          <button class="secondary" id="refreshBtn">Refresh Status</button>
+        </div>
+      </div>
+
+      <aside class="card">
+        <div class="row between">
+          <div>
+            <div class="kicker">Scanner Settings</div>
+            <p class="muted small">V2 tracks trade outcome, max RR, best hours and recommended RR. Timezone remains locked to Europe/London.</p>
+          </div>
+        </div>
+        <div class="settings-grid">
+          <label>Symbol
+            <input id="symbolInput" value="XAU/USD" />
+          </label>
+          <label>Max trade ideas per day: <strong id="maxTradeLabel">10</strong>
+            <input id="maxTradeInput" type="range" min="0" max="50" step="1" value="10" />
+          </label>
+          <div class="split">
+            <label>TP1 R target
+              <select id="tp1Input">
+                <option value="1.1">1.1R</option>
+                <option value="1.2">1.2R</option>
+                <option value="1.3" selected>1.3R</option>
+                <option value="1.4">1.4R</option>
+                <option value="1.5">1.5R</option>
+              </select>
+            </label>
+            <label>TP2 R target
+              <select id="tp2Input">
+                <option value="1.5">1.5R</option>
+                <option value="1.6">1.6R</option>
+                <option value="1.7">1.7R</option>
+                <option value="1.8">1.8R</option>
+                <option value="2" selected>2.0R</option>
+                <option value="2.5">2.5R</option>
+                <option value="3">3.0R</option>
+              </select>
+            </label>
+          </div>
+          <div class="split">
+            <label>Cooling-off minutes
+              <input id="coolingInput" type="number" min="0" max="240" step="1" value="30" />
+            </label>
+            <label>Minimum confirmation score
+              <input id="scoreInput" type="number" min="1" max="100" step="1" value="70" />
+            </label>
+          </div>
+          <div class="split">
+            <label>Pending idea expiry minutes
+              <input id="expiryInput" type="number" min="30" max="1440" step="15" value="240" />
+            </label>
+            <label>Advisor minimum sample
+              <input id="sampleInput" type="number" min="10" max="200" step="5" value="30" />
+            </label>
+          </div>
+          <button id="saveSettingsBtn">Save Settings</button>
+        </div>
+      </aside>
+    </section>
+
+    <section class="card section">
+      <div class="row between">
+        <div>
+          <div class="kicker">RR Performance Advisor</div>
+          <p class="muted small" id="advisorNote">Collecting completed trade data before recommending RR.</p>
+        </div>
+        <span class="pill" id="samplePill">0 completed ideas</span>
+      </div>
+      <div class="advisor-grid">
+        <div class="advice-card">
+          <div class="advice-title">Scanner recommended TP1</div>
+          <div class="advice-value" id="recommendedTp1">--</div>
+          <div class="muted small">Compared against 1.1R to 1.5R.</div>
+        </div>
+        <div class="advice-card">
+          <div class="advice-title">Scanner recommended TP2</div>
+          <div class="advice-value" id="recommendedTp2">--</div>
+          <div class="muted small">Based on max RR reached after entry.</div>
+        </div>
+      </div>
+      <div class="table-wrap" style="margin-top:14px">
+        <table>
+          <thead><tr><th>RR Level</th><th>Sample</th><th>Hits</th><th>Hit Rate</th><th>Expectancy</th></tr></thead>
+          <tbody id="rrBody"><tr><td colspan="5" class="muted">No completed ideas yet.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card section">
+      <div class="row between">
+        <div>
+          <div class="kicker">Time Performance Advisor</div>
+          <p class="muted small">Tracks which Europe/London hours are actually producing winners.</p>
+        </div>
+        <span class="pill" id="bestHourPill">Best hour: --</span>
+      </div>
+      <div class="split" style="margin-top:14px">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Best hours</th><th>Sample</th><th>Win Rate</th><th>Avg Max RR</th><th>Avg Duration</th></tr></thead>
+            <tbody id="hoursBody"><tr><td colspan="5" class="muted">No completed ideas yet.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Setup type</th><th>Sample</th><th>Win Rate</th><th>Avg Max RR</th><th>Avg Duration</th></tr></thead>
+            <tbody id="setupBody"><tr><td colspan="5" class="muted">No completed ideas yet.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="card section">
+      <div class="row between">
+        <div>
+          <div class="kicker">Latest Trade Ideas</div>
+          <p class="muted small">Every idea now tracks entry hit, TP1, TP2, SL, max RR, outcome and duration.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th><th>Symbol</th><th>Type</th><th>Dir</th><th>Score</th><th>Entry</th><th>SL</th><th>TP1</th><th>TP2</th><th>Status</th><th>Outcome</th><th>Max RR</th><th>Duration</th>
+            </tr>
+          </thead>
+          <tbody id="ideasBody"><tr><td colspan="13" class="muted">No ideas loaded yet.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card section">
+      <div class="row between">
+        <div>
+          <div class="kicker">Recent Scans</div>
+          <p class="muted small">Shows the hourly phase, scanner state and scores.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Local Time</th><th>Phase</th><th>State</th><th>Reversal</th><th>Continuation</th><th>Direction</th><th>Reason</th></tr></thead>
+          <tbody id="scansBody"><tr><td colspan="7" class="muted">No scans loaded yet.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="footer">Hourly Engine V2 · Data from Twelve Data · Server-side Netlify scheduled scan · Europe/London timing</p>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let countdownSeconds = 0;
+
+    function toast(message) {
+      const el = $('toast');
+      el.textContent = message;
+      el.style.display = 'block';
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { el.style.display = 'none'; }, 4600);
+    }
+
+    function fmtSeconds(total) {
+      const n = Math.max(0, Number(total || 0));
+      const m = Math.floor(n / 60).toString().padStart(2, '0');
+      const s = Math.floor(n % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function esc(value) {
+      return String(value ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[c]));
+    }
+
+    function setScore(textId, barId, value) {
+      const n = Math.max(0, Math.min(100, Number(value || 0)));
+      $(textId).textContent = `${Math.round(n)}%`;
+      $(barId).style.width = `${n}%`;
+    }
+
+    function tagClass(value) {
+      const v = String(value || '').toLowerCase();
+      if (['buy', 'win'].includes(v)) return v;
+      if (['sell', 'loss'].includes(v)) return v;
+      if (['pending', 'active', 'review'].includes(v)) return v;
+      if (v.includes('no')) return 'no_trade';
+      return '';
+    }
+
+    function renderIdeas(ideas) {
+      if (!Array.isArray(ideas) || ideas.length === 0) {
+        $('ideasBody').innerHTML = '<tr><td colspan="13" class="muted">No trade ideas yet.</td></tr>';
+        return;
+      }
+      $('ideasBody').innerHTML = ideas.slice(0, 16).map((i) => `
+        <tr>
+          <td>${esc(i.local_date)}<br><span class="muted">${esc(i.local_time || '')}</span></td>
+          <td>${esc(i.symbol)}</td>
+          <td>${esc(i.setup_type)}</td>
+          <td><span class="tag ${tagClass(i.direction)}">${esc(i.direction)}</span></td>
+          <td>${esc(i.score)}%</td>
+          <td>${esc(i.entry)}</td>
+          <td>${esc(i.stop_loss)}</td>
+          <td>${esc(i.tp1)}<br><span class="muted">${esc(i.rr_tp1)}R</span></td>
+          <td>${esc(i.tp2)}<br><span class="muted">${esc(i.rr_tp2)}R</span></td>
+          <td><span class="tag ${tagClass(i.status)}">${esc(i.status)}</span></td>
+          <td><span class="tag ${tagClass(i.outcome)}">${esc(i.outcome || '-')}</span></td>
+          <td>${esc(i.max_rr_reached ?? 0)}R</td>
+          <td>${i.duration_minutes ? `${esc(i.duration_minutes)}m` : '-'}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderScans(scans) {
+      if (!Array.isArray(scans) || scans.length === 0) {
+        $('scansBody').innerHTML = '<tr><td colspan="7" class="muted">No scans yet.</td></tr>';
+        return;
+      }
+      $('scansBody').innerHTML = scans.slice(0, 14).map((s) => `
+        <tr>
+          <td>${esc(s.local_date)} ${esc(s.local_time)}</td>
+          <td>${esc(s.phase)}</td>
+          <td>${esc(s.state)}</td>
+          <td>${esc(s.reversal_score)}%</td>
+          <td>${esc(s.continuation_score)}%</td>
+          <td>${esc(s.selected_direction || '-')}</td>
+          <td>${esc(s.reason || '-')}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderRrAdvisor(advisor = {}) {
+      $('confidencePill').textContent = advisor.confidence || 'Collecting data';
+      $('samplePill').textContent = `${advisor.completed_sample || 0} completed ideas`;
+      $('advisorNote').textContent = advisor.recommendation_note || 'Collecting completed trade data before recommending RR.';
+      $('recommendedTp1').textContent = advisor.recommended_tp1_rr ? `${advisor.recommended_tp1_rr}R` : '--';
+      $('recommendedTp2').textContent = advisor.recommended_tp2_rr ? `${advisor.recommended_tp2_rr}R` : '--';
+
+      const rows = advisor.rr_table || [];
+      if (!rows.length) {
+        $('rrBody').innerHTML = '<tr><td colspan="5" class="muted">No completed ideas yet.</td></tr>';
+      } else {
+        $('rrBody').innerHTML = rows.map((r) => `
+          <tr>
+            <td>${esc(r.rr)}R</td>
+            <td>${esc(r.sample)}</td>
+            <td>${esc(r.hits)}</td>
+            <td>${esc(r.hit_rate)}%</td>
+            <td>${esc(r.expectancy_r)}R</td>
+          </tr>
+        `).join('');
+      }
+
+      const hours = advisor.best_hours || [];
+      $('bestHourPill').textContent = hours[0] ? `Best hour: ${hours[0].label}` : 'Best hour: --';
+      if (!hours.length) {
+        $('hoursBody').innerHTML = '<tr><td colspan="5" class="muted">No completed ideas yet.</td></tr>';
+      } else {
+        $('hoursBody').innerHTML = hours.map((h) => `
+          <tr><td>${esc(h.label)}</td><td>${esc(h.sample)}</td><td>${esc(h.win_rate)}%</td><td>${esc(h.avg_max_rr)}R</td><td>${esc(h.avg_duration_minutes)}m</td></tr>
+        `).join('');
+      }
+
+      const setups = advisor.setup_performance || [];
+      if (!setups.length) {
+        $('setupBody').innerHTML = '<tr><td colspan="5" class="muted">No completed ideas yet.</td></tr>';
+      } else {
+        $('setupBody').innerHTML = setups.map((s) => `
+          <tr><td>${esc(s.label)}</td><td>${esc(s.sample)}</td><td>${esc(s.win_rate)}%</td><td>${esc(s.avg_max_rr)}R</td><td>${esc(s.avg_duration_minutes)}m</td></tr>
+        `).join('');
+      }
+    }
+
+    function setSelectByNumber(id, value, fallback) {
+      const select = $(id);
+      const target = Number(value ?? fallback);
+      const match = Array.from(select.options).find((option) => Number(option.value) === target);
+      if (match) select.value = match.value;
+    }
+
+    function formatR(value, fallback) {
+      const n = Number(value ?? fallback);
+      return Number.isInteger(n) ? `${n}R` : `${n.toFixed(1)}R`;
+    }
+
+    function applySettings(settings = {}) {
+      $('symbolInput').value = settings.symbol || 'XAU/USD';
+      $('maxTradeInput').value = Number(settings.max_trade_ideas ?? 10);
+      $('maxTradeLabel').textContent = $('maxTradeInput').value;
+      $('coolingInput').value = Number(settings.cooling_off_minutes ?? 30);
+      $('scoreInput').value = Number(settings.min_confirmation_score ?? 70);
+      setSelectByNumber('tp1Input', settings.tp1_rr, 1.3);
+      setSelectByNumber('tp2Input', settings.tp2_rr, 2.0);
+      $('expiryInput').value = Number(settings.pending_expiry_minutes ?? 240);
+      $('sampleInput').value = Number(settings.performance_min_sample ?? 30);
+      $('symbolText').textContent = settings.symbol || 'XAU/USD';
+      $('tp1Selected').textContent = formatR(settings.tp1_rr, 1.3);
+      $('tp2Selected').textContent = formatR(settings.tp2_rr, 2.0);
+    }
+
+    function applyStatus(data) {
+      $('tzPill').textContent = data.app_timezone || 'Europe/London';
+      $('clockPill').textContent = data.local_time || '--:--:--';
+      $('phaseText').textContent = data.phase_label || data.phase || 'Hourly Engine';
+      $('phaseDesc').textContent = data.phase_description || 'Bias-free hourly scanner.';
+      countdownSeconds = Number(data.seconds_to_next_phase || 0);
+      $('nextPhase').textContent = fmtSeconds(countdownSeconds);
+
+      const scan = data.latest_scan || data;
+      $('stateText').textContent = scan.state || data.phase || 'READY';
+      setScore('revScore', 'revBar', scan.reversal_score || data.reversal_score || 0);
+      setScore('contScore', 'contBar', scan.continuation_score || data.continuation_score || 0);
+      $('reasonText').textContent = scan.reason || data.reason || 'No scan result yet.';
+
+      if (data.settings) applySettings(data.settings);
+      renderIdeas(data.recent_ideas || []);
+      renderScans(data.recent_scans || []);
+      renderRrAdvisor(data.advisor || {});
+    }
+
+    async function loadStatus() {
+      const res = await fetch('/api/status');
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Could not load status');
+      applyStatus(data);
+      return data;
+    }
+
+    async function runScan() {
+      $('runBtn').disabled = true;
+      $('runBtn').textContent = 'Scanning...';
+      try {
+        const res = await fetch('/api/scan', { method: 'POST' });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Scan failed');
+        $('stateText').textContent = data.state || 'SCANNED';
+        $('phaseText').textContent = data.phase_label || data.phase || 'Scanned';
+        $('reasonText').textContent = data.reason || 'Scan complete.';
+        setScore('revScore', 'revBar', data.reversal_score || 0);
+        setScore('contScore', 'contBar', data.continuation_score || 0);
+        const tracking = data.tracking ? ` Tracking checked ${data.tracking.checked}, updated ${data.tracking.updated}.` : '';
+        toast(data.trade_idea?.created ? `Confirmed idea created.${tracking}` : `${data.trade_idea?.skipped_reason || 'Scan complete.'}${tracking}`);
+        await loadStatus();
+      } finally {
+        $('runBtn').disabled = false;
+        $('runBtn').textContent = 'Run Scan Now';
+      }
+    }
+
+    async function saveSettings() {
+      $('saveSettingsBtn').disabled = true;
+      try {
+        const tp1 = Number($('tp1Input').value);
+        const tp2 = Number($('tp2Input').value);
+        if (tp2 <= tp1) throw new Error('TP2 must be higher than TP1.');
+        const payload = {
+          symbol: $('symbolInput').value.trim(),
+          max_trade_ideas: Number($('maxTradeInput').value),
+          cooling_off_minutes: Number($('coolingInput').value),
+          min_confirmation_score: Number($('scoreInput').value),
+          tp1_rr: tp1,
+          tp2_rr: tp2,
+          pending_expiry_minutes: Number($('expiryInput').value),
+          performance_min_sample: Number($('sampleInput').value)
+        };
+        const res = await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Could not save settings');
+        toast('Settings saved.');
+        await loadStatus();
+      } finally {
+        $('saveSettingsBtn').disabled = false;
+      }
+    }
+
+    $('runBtn').addEventListener('click', () => runScan().catch((err) => toast(err.message)));
+    $('refreshBtn').addEventListener('click', () => loadStatus().catch((err) => toast(err.message)));
+    $('saveSettingsBtn').addEventListener('click', () => saveSettings().catch((err) => toast(err.message)));
+    $('maxTradeInput').addEventListener('input', () => { $('maxTradeLabel').textContent = $('maxTradeInput').value; });
+    $('tp1Input').addEventListener('change', () => {
+      const tp1 = Number($('tp1Input').value);
+      const tp2 = Number($('tp2Input').value);
+      if (tp2 <= tp1) {
+        const options = Array.from($('tp2Input').options).map(o => Number(o.value));
+        const next = options.find(v => v > tp1) || options[options.length - 1];
+        setSelectByNumber('tp2Input', next, 2.0);
+      }
+    });
+
+    setInterval(() => {
+      countdownSeconds = Math.max(0, countdownSeconds - 1);
+      $('nextPhase').textContent = fmtSeconds(countdownSeconds);
+    }, 1000);
+
+    loadStatus().catch((err) => toast(err.message));
+    setInterval(() => loadStatus().catch(() => {}), 60000);
+  </script>
+</body>
+</html>

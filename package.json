@@ -1,0 +1,13 @@
+{
+  "name": "hourly-engine",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Hourly Engine V2 scanner - time-based reversal and continuation with RR/time performance advisor.",
+  "scripts": {
+    "build": "echo 'Static build ready'"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {}
+}
